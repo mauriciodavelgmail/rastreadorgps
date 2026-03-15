@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rastreador GPS</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Leaflet Draw CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Material Icons -->
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ========== TELA DE LOGIN ========== -->
+  <div id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="login-logo">
+        <span class="material-icons-outlined">satellite_alt</span>
+        <h1>Rastreador GPS</h1>
+        <p>Plataforma de rastreamento veicular</p>
+      </div>
+
+      <!-- Login -->
+      <div id="login-form-container">
+        <form id="login-form">
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" id="login-email" required placeholder="seu@email.com">
+          </div>
+          <div class="form-group">
+            <label>Senha</label>
+            <input type="password" id="login-password" required placeholder="••••••••">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" id="login-btn">Entrar</button>
+        </form>
+      </div>
+
+      <!-- Setup Admin (primeira vez) -->
+      <div id="setup-form-container" style="display:none">
+        <p style="text-align:center;margin-bottom:16px;color:var(--text-secondary);font-size:13px">
+          Primeiro acesso — Crie a conta de administrador
+        </p>
+        <form id="setup-form">
+          <div class="form-group">
+            <label>Nome do Administrador</label>
+            <input type="text" id="setup-name" required placeholder="Seu nome">
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" id="setup-email" required placeholder="admin@empresa.com">
+          </div>
+          <div class="form-group">
+            <label>Senha</label>
+            <input type="password" id="setup-password" required minlength="6" placeholder="Mínimo 6 caracteres">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Criar Conta Admin</button>
+          <p class="login-toggle"><a href="#" id="show-login-from-setup">Já configurado? Faça login</a></p>
+        </form>
+      </div>
+
+      <div id="login-error" class="alert alert-error" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- ========== APP PRINCIPAL ========== -->
+  <div id="app" style="display:none">
+    
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <button class="btn-icon" id="sidebar-toggle">
+          <span class="material-icons-outlined">menu</span>
+        </button>
+        <div class="logo">
+          <span class="material-icons-outlined">satellite_alt</span>
+          <span class="logo-text">Rastreador GPS</span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div class="refresh-indicator" id="refresh-indicator">
+          <span class="material-icons-outlined spin">sync</span>
+          <span id="refresh-text">Atualização em tempo real</span>
+        </div>
+
+        <button class="btn-icon alert-btn" id="alert-btn" title="Alertas">
+          <span class="material-icons-outlined">notifications</span>
+          <span class="badge" id="alert-badge" style="display:none">0</span>
+        </button>
+
+        <div class="user-menu">
+          <button class="btn-icon" id="user-menu-btn">
+            <span class="material-icons-outlined">account_circle</span>
+          </button>
+          <div class="dropdown" id="user-dropdown" style="display:none">
+            <div class="dropdown-header" id="user-name">Usuário</div>
+            <div class="dropdown-role" id="user-role-badge" style="font-size:11px;padding:0 12px 8px;color:var(--text-secondary)"></div>
+            <a href="#" class="dropdown-item" id="btn-logout">
+              <span class="material-icons-outlined">logout</span> Sair
+            </a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="main-container">
+
+      <!-- Sidebar -->
+      <aside class="sidebar" id="sidebar">
+        <!-- Nav tabs -->
+        <div class="sidebar-tabs">
+          <button class="tab active" data-tab="monitor">
+            <span class="material-icons-outlined">map</span>
+            <span>Monitor</span>
+          </button>
+          <button class="tab" data-tab="devices">
+            <span class="material-icons-outlined">directions_car</span>
+            <span>Veículos</span>
+          </button>
+          <button class="tab" data-tab="playback">
+            <span class="material-icons-outlined">route</span>
+            <span>Histórico</span>
+          </button>
+          <button class="tab" data-tab="geofences">
+            <span class="material-icons-outlined">fence</span>
+            <span>Cercas</span>
+          </button>
+          <button class="tab" data-tab="reports">
+            <span class="material-icons-outlined">assessment</span>
+            <span>Relatórios</span>
+          </button>
+          <!-- Tab Admin (só visível para admin) -->
+          <button class="tab admin-only" data-tab="admin" style="display:none">
+            <span class="material-icons-outlined">admin_panel_settings</span>
+            <span>Admin</span>
+          </button>
+        </div>
+
+        <!-- Tab: Monitor -->
+        <div class="tab-panel active" id="panel-monitor">
+          <div class="panel-header">
+            <h3>Meus Veículos</h3>
+            <div class="device-counters">
+              <span class="counter online" id="counter-online" title="Online">
+                <span class="dot dot-online"></span> <span id="count-online">0</span>
+              </span>
+              <span class="counter offline" id="counter-offline" title="Offline">
+                <span class="dot dot-offline"></span> <span id="count-offline">0</span>
+              </span>
+            </div>
+          </div>
+          <div class="device-list" id="device-list">
+            <div class="loading">Carregando...</div>
+          </div>
+        </div>
+
+        <!-- Tab: Devices (Gerenciar) -->
+        <div class="tab-panel" id="panel-devices">
+          <div class="panel-header">
+            <h3>Meus Veículos</h3>
+          </div>
+          <div id="device-manager-list"></div>
+        </div>
+
+        <!-- Tab: Playback -->
+        <div class="tab-panel" id="panel-playback">
+          <div class="panel-header">
+            <h3>Histórico de Rotas</h3>
+          </div>
+          <div class="playback-form">
+            <div class="form-group">
+              <label>Veículo</label>
+              <select id="playback-device" class="form-control"></select>
+            </div>
+            <div class="form-group">
+              <label>Data Início</label>
+              <input type="datetime-local" id="playback-from" class="form-control">
+            </div>
+            <div class="form-group">
+              <label>Data Fim</label>
+              <input type="datetime-local" id="playback-to" class="form-control">
+            </div>
+            <button class="btn btn-primary btn-block" id="btn-playback">
+              <span class="material-icons-outlined">play_arrow</span> Reprorar Rota
+            </button>
+          </div>
+          <div id="playback-info" style="display:none">
+            <div class="playback-stats" id="playback-stats"></div>
+            <div class="playback-controls">
+              <button class="btn btn-sm" id="playback-play" title="Play">
+                <span class="material-icons-outlined">play_arrow</span>
+              </button>
+              <button class="btn btn-sm" id="playback-pause" title="Pausar">
+                <span class="material-icons-outlined">pause</span>
+              </button>
+              <button class="btn btn-sm" id="playback-stop" title="Parar">
+                <span class="material-icons-outlined">stop</span>
+              </button>
+              <input type="range" id="playback-speed" min="1" max="50" value="10" class="slider">
+              <span id="playback-speed-label">10x</span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" id="playback-progress"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab: Geofences -->
+        <div class="tab-panel" id="panel-geofences">
+          <div class="panel-header">
+            <h3>Cercas Virtuais</h3>
+          </div>
+          <div class="geofence-draw-buttons">
+            <button class="btn btn-sm btn-primary" id="btn-draw-polygon" title="Desenhar polígono no mapa">
+              <span class="material-icons-outlined">polyline</span> Desenhar Polígono
+            </button>
+            <button class="btn btn-sm btn-primary" id="btn-draw-rectangle" title="Desenhar retângulo no mapa">
+              <span class="material-icons-outlined">crop_square</span> Retângulo
+            </button>
+            <button class="btn btn-sm btn-primary" id="btn-draw-circle" title="Desenhar círculo no mapa">
+              <span class="material-icons-outlined">radio_button_unchecked</span> Círculo
+            </button>
+            <button class="btn btn-sm" id="btn-add-geofence" title="Criar por coordenadas">
+              <span class="material-icons-outlined">edit_note</span> Manual
+            </button>
+          </div>
+          <div id="geofence-draw-hint" class="geofence-hint" style="display:none">
+            <span class="material-icons-outlined">info</span>
+            <span id="geofence-hint-text">Clique no mapa para desenhar os pontos da cerca. Clique no primeiro ponto para fechar.</span>
+            <button class="btn btn-sm" id="btn-cancel-draw">
+              <span class="material-icons-outlined">close</span> Cancelar
+            </button>
+          </div>
+          <div id="geofence-list"></div>
+        </div>
+
+        <!-- Tab: Reports -->
+        <div class="tab-panel" id="panel-reports">
+          <div class="panel-header">
+            <h3>Relatórios</h3>
+          </div>
+          <div class="report-form">
+            <div class="form-group">
+              <label>Veículo</label>
+              <select id="report-device" class="form-control"></select>
+            </div>
+            <div class="form-group">
+              <label>Período</label>
+              <select id="report-period" class="form-control">
+                <option value="today">Hoje</option>
+                <option value="yesterday">Ontem</option>
+                <option value="week">Últimos 7 dias</option>
+                <option value="month">Últimos 30 dias</option>
+                <option value="custom">Personalizado</option>
+              </select>
+            </div>
+            <div id="report-custom-dates" style="display:none">
+              <div class="form-group">
+                <label>De</label>
+                <input type="datetime-local" id="report-from" class="form-control">
+              </div>
+              <div class="form-group">
+                <label>Até</label>
+                <input type="datetime-local" id="report-to" class="form-control">
+              </div>
+            </div>
+            <button class="btn btn-primary btn-block" id="btn-report">
+              <span class="material-icons-outlined">assessment</span> Gerar Relatório
+            </button>
+          </div>
+          <div id="report-result" style="display:none"></div>
+        </div>
+
+        <!-- Tab: Admin (somente admin) -->
+        <div class="tab-panel admin-only" id="panel-admin" style="display:none">
+          <div class="panel-header">
+            <h3>Administração</h3>
+          </div>
+
+          <!-- Sub-tabs admin -->
+          <div class="admin-subtabs">
+            <button class="admin-subtab active" data-subtab="admin-users">
+              <span class="material-icons-outlined">people</span> Clientes
+            </button>
+            <button class="admin-subtab" data-subtab="admin-devices">
+              <span class="material-icons-outlined">directions_car</span> Veículos
+            </button>
+          </div>
+
+          <!-- Sub-painel: Clientes -->
+          <div class="admin-subpanel active" id="admin-users">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+              <span style="font-size:13px;color:var(--text-secondary)" id="admin-user-count">0 clientes</span>
+              <button class="btn btn-sm btn-primary" id="btn-admin-add-user">
+                <span class="material-icons-outlined">person_add</span> Novo Cliente
+              </button>
+            </div>
+            <div id="admin-user-list"></div>
+          </div>
+
+          <!-- Sub-painel: Veículos (todos) -->
+          <div class="admin-subpanel" id="admin-devices">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+              <span style="font-size:13px;color:var(--text-secondary)" id="admin-device-count">0 veículos</span>
+              <button class="btn btn-sm btn-primary" id="btn-admin-add-device">
+                <span class="material-icons-outlined">add</span> Novo Veículo
+              </button>
+            </div>
+            <div id="admin-device-list"></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Mapa -->
+      <div class="map-container">
+        <div id="map"></div>
+      </div>
+    </div>
+
+    <!-- Modal Genérico -->
+    <div class="modal-overlay" id="modal-overlay" style="display:none">
+      <div class="modal" id="modal">
+        <div class="modal-header">
+          <h3 id="modal-title">Modal</h3>
+          <button class="btn-icon modal-close" id="modal-close">
+            <span class="material-icons-outlined">close</span>
+          </button>
+        </div>
+        <div class="modal-body" id="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Painel de Alertas -->
+    <div class="alert-panel" id="alert-panel" style="display:none">
+      <div class="alert-panel-header">
+        <h3>Alertas</h3>
+        <div>
+          <button class="btn btn-sm" id="btn-read-all-alerts">Marcar todos como lidos</button>
+          <button class="btn-icon" id="btn-close-alerts">
+            <span class="material-icons-outlined">close</span>
+          </button>
+        </div>
+      </div>
+      <div class="alert-list" id="alert-list">
+        <div class="loading">Carregando...</div>
+      </div>
+    </div>
+
+    <!-- Toast notifications -->
+    <div class="toast-container" id="toast-container"></div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Leaflet Draw JS -->
+  <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+
+  <!-- App JS -->
+  <script src="js/api.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/devices.js"></script>
+  <script src="js/playback.js"></script>
+  <script src="js/alerts.js"></script>
+  <script src="js/geofences.js"></script>
+  <script src="js/reports.js"></script>
+  <script src="js/admin.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
